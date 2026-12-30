@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ЖКХ Дашборд">
+<title>Дашборд ЖКХ — оплаты и показания</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #182230;
+    --muted: #667085;
+    --border: #e4e7ec;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --success: #16a34a;
+    --success-soft: #f0fdf4;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --radius: 14px;
+    --shadow: 0 2px 10px rgba(16, 24, 40, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+
+  /* Login screen */
+  .login-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .login-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px 24px;
+    max-width: 380px;
+    width: 100%;
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.08);
+  }
+  .login-card h1 { margin: 0 0 6px; font-size: 22px; }
+  .login-card p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+  .login-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .login-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .login-field input {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 16px;
+    width: 100%;
+    outline: none;
+  }
+  .login-field input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.14); }
+  .login-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    cursor: pointer;
+  }
+  .login-btn {
+    width: 100%;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 12px;
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    cursor: pointer;
+  }
+  .login-btn:hover { background: #1d4ed8; }
+  .login-err {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--danger);
+    display: none;
+  }
+
+  /* Main dashboard */
+  #app { display: none; }
+  .wrap {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 18px 20px 48px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 9px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button:hover { border-color: #cbd5e1; background: #f8fafc; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+  .kpi-val { font-size: 23px; font-weight: 700; margin-top: 5px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .kpi.danger .kpi-val { color: var(--danger); }
+  .kpi.success .kpi-val { color: var(--success); }
+  .kpi.primary .kpi-val { color: var(--primary); }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .filter-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, input[type="text"], input[type="number"], input[type="date"] {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+  }
+  select:focus, input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+
+  .chart-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+  .chart-bars {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+    gap: 8px;
+    align-items: end;
+    height: 165px;
+    padding-top: 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bar-group { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+  .bar-pair { display: flex; align-items: flex-end; gap: 4px; height: 120px; width: 100%; justify-content: center; }
+  .bar { width: 20px; border-radius: 5px 5px 0 0; position: relative; min-height: 2px; }
+  .bar.accrued { background: #93c5fd; }
+  .bar.paid { background: #16a34a; }
+  .bar-val {
+    position: absolute;
+    top: -17px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .bar-lbl { margin-top: 6px; font-size: 12px; font-weight: 600; }
+
+  .obj-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 14px;
+  }
+  .obj-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 15px 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .obj-card.alert { border-left: 4px solid var(--danger); }
+  .obj-card.ok { border-left: 4px solid var(--success); }
+  .obj-card.warn { border-left: 4px solid var(--warn); }
+
+  .obj-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .obj-name { font-size: 15px; font-weight: 700; }
+  .obj-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+  .badge.danger { background: var(--danger-soft); color: var(--danger); }
+  .badge.success { background: var(--success-soft); color: var(--success); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .m-item .m-lbl { font-size: 11px; color: var(--muted); }
+  .m-item .m-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+  .reading-box {
+    font-size: 12px;
+    background: var(--primary-soft);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .history-toggle {
+    font-size: 12px;
+    color: var(--primary);
+    background: none;
+    border: none;
+    padding: 4px 0;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .history-toggle:hover { text-decoration: underline; background: none; }
+  .table-wrap { overflow-x: auto; }
+  .history-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+  .history-table th, .history-table td { text-align: left; padding: 6px 5px; border-bottom: 1px solid var(--border); }
+  .history-table th { color: var(--muted); font-weight: 600; font-size: 11px; }
+  .history-table tr:last-child td { border-bottom: none; }
+  .note { font-size: 12px; color: var(--muted); }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 16px;
+    max-width: 520px;
+    width: 100%;
+    padding: 20px;
+    box-shadow: 0 20px 45px rgba(0,0,0,0.2);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal h2 { margin: 0 0 14px; font-size: 18px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-field { display: flex; flex-direction: column; gap: 4px; }
+  .form-field.full { grid-column: 1 / -1; }
+  .form-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 14px 12px 36px; }
+    .obj-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+    .kpi-val { font-size: 19px; }
+    .filter-right { width: 100%; }
+    .filter-right select, .filter-right input { flex: 1; min-width: 140px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-wrap">
+  <form class="login-card" onsubmit="handleLogin(event)">
+    <h1>Дашборд ЖКХ</h1>
+    <p>Данные зашифрованы (AES-256-GCM). Введите пароль для просмотра.</p>
+    <input type="text" name="username" value="jkh-dashboard" autocomplete="username" style="display:none">
+    <div class="login-field">
+      <label for="pwdInput">Пароль</label>
+      <input type="password" id="pwdInput" autocomplete="current-password" placeholder="Введите пароль" required>
+    </div>
+    <label class="login-check">
+      <input type="checkbox" id="rememberChk" checked>
+      Запомнить на этом устройстве
+    </label>
+    <button type="submit" class="login-btn" id="loginBtn">Открыть дашборд</button>
+    <div class="login-err" id="loginErr">Неверный пароль или ошибка загрузки данных.</div>
+  </form>
+</div>
+
+<div id="app">
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Дашборд ЖКХ — оплаты и показания</h1>
+        <div class="subtitle">УК Берновые • Ивовая / Строителей • Удмуртия • Инеш / Олуяз / Кудаш</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-primary" onclick="openModal()">+ Внести запись</button>
+        <button onclick="exportJson()">Сохранить JSON</button>
+        <button onclick="document.getElementById('importFile').click()">Загрузить JSON</button>
+        <button onclick="logout()">Выйти</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJson(event)">
+      </div>
+    </header>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="panel">
+      <div class="chart-title">
+        <span>Динамика по месяцам</span>
+        <div class="legend">
+          <span><span class="dot" style="background:#93c5fd"></span>Начислено</span>
+          <span><span class="dot" style="background:#16a34a"></span>Оплачено</span>
+        </div>
+      </div>
+      <div class="chart-bars" id="chartBars"></div>
+    </div>
+
+    <div class="panel">
+      <div class="filters">
+        <div class="pills" id="groupPills"></div>
+        <div class="filter-right">
+          <select id="serviceFilter" onchange="render()">
+            <option value="all">Все услуги</option>
+            <option value="Электричество">Электричество</option>
+            <option value="Газ">Газ</option>
+            <option value="УК / Взносы">УК / Взносы</option>
+            <option value="ЕПД (Свет + Вода + ТКО)">ЕПД (Свет + Вода + ТКО)</option>
+          </select>
+          <select id="monthFilter" onchange="render()">
+            <option value="all">Последний месяц</option>
+            <option value="2026-12">Декабрь 2026</option>
+            <option value="2026-11">Ноябрь 2026</option>
+            <option value="2026-10">Октябрь 2026</option>
+            <option value="2026-09">Сентябрь 2026</option>
+            <option value="2026-08">Август 2026</option>
+          </select>
+          <input type="text" id="searchInput" placeholder="Поиск по адресу или л/с..." oninput="render()">
+        </div>
+      </div>
+    </div>
+
+    <div class="obj-grid" id="objGrid"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h2>Внести показания или оплату</h2>
+    <div class="form-grid">
+      <div class="form-field full">
+        <label>Объект</label>
+        <select id="fObject"></select>
+      </div>
+      <div class="form-field">
+        <label>Месяц (ГГГГ-ММ)</label>
+        <input type="text" id="fMonth" value="2026-12" placeholder="2026-12">
+      </div>
+      <div class="form-field">
+        <label>Показание счётчика</label>
+        <input type="text" id="fReading" placeholder="например, 3064 кВт·ч">
+      </div>
+      <div class="form-field">
+        <label>Начислено (₽)</label>
+        <input type="number" step="0.01" id="fAccrued" placeholder="0">
+      </div>
+      <div class="form-field">
+        <label>Оплачено (₽)</label>
+        <input type="number" step="0.01" id="fPaid" placeholder="0">
+      </div>
+      <div class="form-field">
+        <label>Остаток / переплата (₽)</label>
+        <input type="number" step="0.01" id="fBalance" placeholder="-переплата / +долг">
+      </div>
+      <div class="form-field">
+        <label>Дата оплаты</label>
+        <input type="date" id="fPaidDate">
+      </div>
+      <div class="form-field full">
+        <label>Комментарий</label>
+        <input type="text" id="fNote" placeholder="Например: оплачено со счёта Альфа-Банка">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeModal()">Отмена</button>
+      <button class="btn-primary" onclick="saveEntry()">Сохранить запись</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_DATA_KEY = "jkh_dashboard_local_edits_v2";
+const STORAGE_PWD_KEY = "jkh_dashboard_saved_pwd_v2";
+
+let data = [];
+let activeGroup = "Все";
+let openHistories = {};
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+async function decryptPayload(encObj, password) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+  const aesKey = await crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt: b64ToBytes(encObj.salt),
+      iterations: encObj.iter,
+      hash: "SHA-256"
+    },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"]
+  );
+  const plainBuf = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64ToBytes(encObj.iv) },
+    aesKey,
+    b64ToBytes(encObj.ct)
+  );
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+async function unlockWithPassword(password, remember) {
+  const btn = document.getElementById("loginBtn");
+  const err = document.getElementById("loginErr");
+  err.style.display = "none";
+  btn.disabled = true;
+  btn.textContent = "Расшифровка...";
+  try {
+    const resp = await fetch("./data.enc.json?t=" + Date.now());
+    if (!resp.ok) throw new Error("fetch failed");
+    const encObj = await resp.json();
+    const remoteData = await decryptPayload(encObj, password);
+
+    const localRaw = localStorage.getItem(STORAGE_DATA_KEY);
+    data = localRaw ? JSON.parse(localRaw) : remoteData;
+
+    if (remember) localStorage.setItem(STORAGE_PWD_KEY, password);
+    else localStorage.removeItem(STORAGE_PWD_KEY);
+
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    render();
+  } catch (e) {
+    err.style.display = "block";
+    localStorage.removeItem(STORAGE_PWD_KEY);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Открыть дашборд";
+  }
+}
+
+function handleLogin(ev) {
+  ev.preventDefault();
+  const pwd = document.getElementById("pwdInput").value.trim();
+  const rem = document.getElementById("rememberChk").checked;
+  if (pwd) unlockWithPassword(pwd, rem);
+}
+
+function logout() {
+  localStorage.removeItem(STORAGE_PWD_KEY);
+  document.getElementById("app").style.display = "none";
+  document.getElementById("loginScreen").style.display = "flex";
+  document.getElementById("pwdInput").value = "";
+}
+
+function saveData() {
+  try { localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+function fmtMoney(v) {
+  return Number(v || 0).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+}
+function fmtShort(v) {
+  if (v >= 1000) return (v / 1000).toFixed(1).replace(".0","") + "к";
+  return Math.round(v) + "";
+}
+function monthLabel(m) {
+  const names = { "08":"Авг", "09":"Сен", "10":"Окт", "11":"Ноя", "12":"Дек", "01":"Янв", "02":"Фев" };
+  const [y, mm] = m.split("-");
+  return (names[mm] || mm) + " " + y.slice(2);
+}
+
+function getFiltered() {
+  const svc = document.getElementById("serviceFilter").value;
+  const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+  return data.filter(o => {
+    if (activeGroup !== "Все" && o.group !== activeGroup) return false;
+    if (svc !== "all" && o.service !== svc) return false;
+    if (q) {
+      const hay = `${o.name} ${o.account} ${o.provider} ${o.payer} ${o.group}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function getDisplayRecord(obj, monthVal) {
+  const sorted = [...obj.records].sort((a, b) => a.month.localeCompare(b.month));
+  if (monthVal === "all") return sorted[sorted.length - 1];
+  return sorted.find(r => r.month === monthVal) || null;
+}
+
+function render() {
+  const items = getFiltered();
+  const mFilter = document.getElementById("monthFilter").value;
+
+  const groups = ["Все", "УК Берновые", "Ивовая / Казань", "Удмуртия", "Инеш / Олуяз / Кудаш"];
+  document.getElementById("groupPills").innerHTML = groups.map(g =>
+    `<button class="pill ${activeGroup === g ? "active" : ""}" onclick="setGroup('${g}')">${g}</button>`
+  ).join("");
+
+  let totalToPay = 0, totalOverpay = 0, totalPaidNovDec = 0, problemCount = 0;
+  items.forEach(o => {
+    const rec = getDisplayRecord(o, mFilter);
+    if (rec) {
+      if (rec.balance > 0) totalToPay += rec.balance;
+      if (rec.balance < 0) totalOverpay += Math.abs(rec.balance);
+      if (rec.balance > 5000) problemCount++;
+    }
+    o.records.forEach(r => {
+      if (r.month === "2026-11" || r.month === "2026-12") totalPaidNovDec += (r.paid || 0);
+    });
+  });
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi ${totalToPay > 0 ? "danger" : "success"}">
+      <div class="kpi-label">К оплате</div>
+      <div class="kpi-val">${fmtMoney(totalToPay)}</div>
+      <div class="kpi-sub">Крупных долгов: ${problemCount}</div>
+    </div>
+    <div class="kpi success">
+      <div class="kpi-label">Переплата</div>
+      <div class="kpi-val">${fmtMoney(totalOverpay)}</div>
+      <div class="kpi-sub">На лицевых счетах</div>
+    </div>
+    <div class="kpi primary">
+      <div class="kpi-label">Оплачено (ноя–дек)</div>
+      <div class="kpi-val">${fmtMoney(totalPaidNovDec)}</div>
+      <div class="kpi-sub">По квитанциям и ЛК</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Объектов</div>
+      <div class="kpi-val">${items.length} <span style="font-size:14px;color:var(--muted);font-weight:500">/ ${data.length}</span></div>
+      <div class="kpi-sub">Активных на экране</div>
+    </div>
+  `;
+
+  const monthMap = {};
+  ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].forEach(m => { monthMap[m] = { accrued: 0, paid: 0 }; });
+  items.forEach(o => {
+    o.records.forEach(r => {
+      if (!monthMap[r.month]) monthMap[r.month] = { accrued: 0, paid: 0 };
+      monthMap[r.month].accrued += Number(r.accrued || 0);
+      monthMap[r.month].paid += Number(r.paid || 0);
+    });
+  });
+  const months = Object.keys(monthMap).sort();
+  const maxVal = Math.max(1000, ...months.map(m => Math.max(monthMap[m].accrued, monthMap[m].paid)));
+  document.getElementById("chartBars").innerHTML = months.map(m => {
+    const a = monthMap[m].accrued, p = monthMap[m].paid;
+    const ah = Math.round((a / maxVal) * 100), ph = Math.round((p / maxVal) * 100);
+    return `
+      <div class="bar-group">
+        <div class="bar-pair">
+          <div class="bar accrued" style="height:${ah}px">${a > 0 ? `<span class="bar-val">${fmtShort(a)}</span>` : ""}</div>
+          <div class="bar paid" style="height:${ph}px">${p > 0 ? `<span class="bar-val">${fmtShort(p)}</span>` : ""}</div>
+        </div>
+        <div class="bar-lbl">${monthLabel(m)}</div>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("objGrid").innerHTML = items.map(o => {
+    const rec = getDisplayRecord(o, mFilter);
+    if (!rec) return "";
+    let statusClass = "ok", badgeClass = "success", badgeText = "Оплачено / 0 ₽";
+    if (rec.balance > 5000) { statusClass = "alert"; badgeClass = "danger"; badgeText = "Долг " + fmtMoney(rec.balance); }
+    else if (rec.balance > 0) { statusClass = "warn"; badgeClass = "warn"; badgeText = "К оплате " + fmtMoney(rec.balance); }
+    else if (rec.balance < 0) { statusClass = "ok"; badgeClass = "success"; badgeText = "Переплата " + fmtMoney(Math.abs(rec.balance)); }
+
+    const isOpen = !!openHistories[o.id];
+    const histRows = [...o.records].sort((a,b) => b.month.localeCompare(a.month)).map(r => `
+      <tr>
+        <td><b>${monthLabel(r.month)}</b></td>
+        <td>${r.reading || "—"}</td>
+        <td>${fmtMoney(r.accrued)}</td>
+        <td style="color:${r.paid > 0 ? "var(--success)" : "var(--muted)"}">${fmtMoney(r.paid)}</td>
+        <td style="font-weight:700;color:${r.balance > 0 ? "var(--danger)" : "var(--success)"}">${r.balance < 0 ? "−" + fmtMoney(Math.abs(r.balance)) : fmtMoney(r.balance)}</td>
+      </tr>
+    `).join("");
+
+    return `
+      <div class="obj-card ${statusClass}">
+        <div class="obj-head">
+          <div>
+            <div class="obj-name">${o.name}</div>
+            <div class="obj-meta">${o.provider} • Л/с <b>${o.account}</b> • ${o.payer}</div>
+          </div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+
+        <div class="metrics-row">
+          <div class="m-item">
+            <div class="m-lbl">Начислено (${monthLabel(rec.month)})</div>
+            <div class="m-val">${fmtMoney(rec.accrued)}</div>
+          </div>
+          <div class="m-item">
+            <div class="m-lbl">Оплачено</div>
+            <div class="m-val" style="color:${rec.paid > 0 ? "var(--success)" : "inherit"}">${fmtMoney(rec.paid)}</div>
+          </div>
+          <div class="m-item">
+            <div class="m-lbl">${rec.balance < 0 ? "Переплата" : "Остаток"}</div>
+            <div class="m-val" style="color:${rec.balance > 0 ? "var(--danger)" : "var(--success)"}">${fmtMoney(Math.abs(rec.balance))}</div>
+          </div>
+        </div>
+
+        <div class="reading-box">
+          <span><b>Показания:</b> ${rec.reading || "—"}</span>
+          <span style="color:var(--muted)">${o.service}</span>
+        </div>
+
+        ${rec.note ? `<div class="note">📝 ${rec.note}</div>` : ""}
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <button class="history-toggle" onclick="toggleHistory('${o.id}')">
+            ${isOpen ? "▲ Скрыть историю" : `▼ История (${o.records.length})`}
+          </button>
+          <button class="history-toggle" onclick="openModal('${o.id}')">+ Добавить месяц</button>
+        </div>
+
+        ${isOpen ? `
+          <div class="table-wrap">
+            <table class="history-table">
+              <thead><tr><th>Мес.</th><th>Показания</th><th>Начисл.</th><th>Оплач.</th><th>Баланс</th></tr></thead>
+              <tbody>${histRows}</tbody>
+            </table>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function setGroup(g) { activeGroup = g; render(); }
+function toggleHistory(id) { openHistories[id] = !openHistories[id]; render(); }
+
+function openModal(objId) {
+  const sel = document.getElementById("fObject");
+  sel.innerHTML = data.map(o => `<option value="${o.id}">${o.group} — ${o.name}</option>`).join("");
+  if (objId) sel.value = objId;
+  document.getElementById("fPaidDate").value = new Date().toISOString().slice(0,10);
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); }
+function saveEntry() {
+  const id = document.getElementById("fObject").value;
+  const month = (document.getElementById("fMonth").value || "2026-12").trim();
+  const reading = document.getElementById("fReading").value.trim() || "—";
+  const accrued = parseFloat(document.getElementById("fAccrued").value) || 0;
+  const paid = parseFloat(document.getElementById("fPaid").value) || 0;
+  const balance = parseFloat(document.getElementById("fBalance").value) || 0;
+  const paidDate = document.getElementById("fPaidDate").value;
+  const note = document.getElementById("fNote").value.trim();
+
+  const obj = data.find(o => o.id === id);
+  if (!obj) return;
+  const idx = obj.records.findIndex(r => r.month === month);
+  const rec = { month, reading, accrued, paid, balance, paidDate, note };
+  if (idx >= 0) obj.records[idx] = rec;
+  else obj.records.push(rec);
+
+  saveData();
+  closeModal();
+  render();
+}
+function exportJson() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "jkh-dashboard-backup-" + new Date().toISOString().slice(0,10) + ".json";
+  a.click();
+}
+function importJson(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(r.result);
+      if (Array.isArray(parsed)) { data = parsed; saveData(); render(); }
+    } catch (e) { alert("Ошибка чтения JSON"); }
+  };
+  r.readAsText(f);
+}
+
+// Auto-unlock if password saved
+const savedPwd = localStorage.getItem(STORAGE_PWD_KEY);
+if (savedPwd) {
+  unlockWithPassword(savedPwd, true);
+}
+</script>
+</body>
+</html>
