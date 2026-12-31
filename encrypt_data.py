@@ -1,16 +1,31 @@
 import base64, hashlib, json, os
+from datetime import date
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SECRET_PATH = r"C:\Users\dakar\.secrets\jkh-dashboard-password.txt"
 PLAIN_PATH = os.path.join(ROOT, "data.plain.json")
+SETTLEMENTS_PATH = os.path.join(ROOT, "settlements.plain.json")
 ENC_PATH = os.path.join(ROOT, "data.enc.json")
 
 with open(SECRET_PATH, "r", encoding="utf-8") as f:
     password = f.read().strip()
 
 with open(PLAIN_PATH, "r", encoding="utf-8") as f:
-    plain_bytes = f.read().encode("utf-8")
+    objects_data = json.load(f)
+
+settlements_data = []
+if os.path.exists(SETTLEMENTS_PATH):
+    with open(SETTLEMENTS_PATH, "r", encoding="utf-8") as f:
+        settlements_data = json.load(f)
+
+bundle = {
+    "version": 3,
+    "updatedAt": date.today().isoformat(),
+    "objects": objects_data,
+    "settlements": settlements_data,
+}
+plain_bytes = json.dumps(bundle, ensure_ascii=False).encode("utf-8")
 
 salt = os.urandom(16)
 iv = os.urandom(12)
@@ -32,4 +47,7 @@ with open(ENC_PATH, "w", encoding="utf-8") as f:
 # Self-verify decryption
 dec = AESGCM(key).decrypt(iv, ct, None)
 parsed = json.loads(dec.decode("utf-8"))
-print(f"ENCRYPTED_OK: {len(parsed)} objects -> {ENC_PATH}")
+print(
+    f"ENCRYPTED_OK: {len(parsed['objects'])} objects + "
+    f"{len(parsed['settlements'])} settlements -> {ENC_PATH}"
+)

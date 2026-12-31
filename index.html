@@ -237,6 +237,79 @@
   .obj-card.ok { border-left: 4px solid var(--success); }
   .obj-card.warn { border-left: 4px solid var(--warn); }
 
+  .main-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .main-tab {
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+  .main-tab.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .tab-count {
+    background: rgba(255,255,255,0.22);
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 12px;
+    margin-left: 4px;
+  }
+  .main-tab:not(.active) .tab-count {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .settle-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .settle-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .settle-card:hover { border-color: #93c5fd; }
+  .settle-card.active { border-left: 4px solid var(--danger); }
+  .settle-card.watch { border-left: 4px solid var(--warn); }
+  .settle-card.closed { border-left: 4px solid var(--success); opacity: 0.92; }
+  .prepay-bar {
+    background: #f1f5f9;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .prepay-track {
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 6px 0;
+  }
+  .prepay-fill {
+    height: 100%;
+    background: var(--warn);
+    border-radius: 999px;
+  }
+
   .obj-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .obj-name { font-size: 15px; font-weight: 700; }
   .obj-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -350,7 +423,9 @@
         <div class="subtitle">УК Берновые • Ивовая / Строителей • Удмуртия • Инеш / Олуяз / Кудаш</div>
       </div>
       <div class="header-actions">
-        <button class="btn-primary" onclick="openModal()">+ Внести запись</button>
+        <button class="btn-primary" onclick="openModal()">+ Внести ЖКХ</button>
+        <button onclick="openSettleModal()">+ Внести расчёт</button>
+        <button onclick="refreshFromServer()">↻ С сервера</button>
         <button onclick="exportJson()">Сохранить JSON</button>
         <button onclick="document.getElementById('importFile').click()">Загрузить JSON</button>
         <button onclick="logout()">Выйти</button>
@@ -358,44 +433,101 @@
       </div>
     </header>
 
-    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="main-tabs" id="mainTabs"></div>
 
-    <div class="panel">
-      <div class="chart-title">
-        <span>Динамика по месяцам</span>
-        <div class="legend">
-          <span><span class="dot" style="background:#93c5fd"></span>Начислено</span>
-          <span><span class="dot" style="background:#16a34a"></span>Оплачено</span>
+    <div id="jkhView">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="panel">
+        <div class="chart-title">
+          <span>Динамика по месяцам</span>
+          <div class="legend">
+            <span><span class="dot" style="background:#93c5fd"></span>Начислено</span>
+            <span><span class="dot" style="background:#16a34a"></span>Оплачено</span>
+          </div>
+        </div>
+        <div class="chart-bars" id="chartBars"></div>
+      </div>
+
+      <div class="panel">
+        <div class="filters">
+          <div class="pills" id="groupPills"></div>
+          <div class="filter-right">
+            <select id="serviceFilter" onchange="render()">
+              <option value="all">Все услуги</option>
+              <option value="Электричество">Электричество</option>
+              <option value="Газ">Газ</option>
+              <option value="УК / Взносы">УК / Взносы</option>
+              <option value="ЕПД (Свет + Вода + ТКО)">ЕПД (Свет + Вода + ТКО)</option>
+            </select>
+            <select id="monthFilter" onchange="render()">
+              <option value="all">Последний месяц</option>
+              <option value="2026-12">Декабрь 2026</option>
+              <option value="2026-11">Ноябрь 2026</option>
+              <option value="2026-10">Октябрь 2026</option>
+              <option value="2026-09">Сентябрь 2026</option>
+              <option value="2026-08">Август 2026</option>
+            </select>
+            <input type="text" id="searchInput" placeholder="Поиск по адресу или л/с..." oninput="render()">
+          </div>
         </div>
       </div>
-      <div class="chart-bars" id="chartBars"></div>
+
+      <div class="obj-grid" id="objGrid"></div>
     </div>
 
-    <div class="panel">
-      <div class="filters">
-        <div class="pills" id="groupPills"></div>
-        <div class="filter-right">
-          <select id="serviceFilter" onchange="render()">
-            <option value="all">Все услуги</option>
-            <option value="Электричество">Электричество</option>
-            <option value="Газ">Газ</option>
-            <option value="УК / Взносы">УК / Взносы</option>
-            <option value="ЕПД (Свет + Вода + ТКО)">ЕПД (Свет + Вода + ТКО)</option>
-          </select>
-          <select id="monthFilter" onchange="render()">
-            <option value="all">Последний месяц</option>
-            <option value="2026-12">Декабрь 2026</option>
-            <option value="2026-11">Ноябрь 2026</option>
-            <option value="2026-10">Октябрь 2026</option>
-            <option value="2026-09">Сентябрь 2026</option>
-            <option value="2026-08">Август 2026</option>
-          </select>
-          <input type="text" id="searchInput" placeholder="Поиск по адресу или л/с..." oninput="render()">
+    <div id="settlementsView" style="display:none">
+      <div class="kpi-grid" id="settleKpiGrid"></div>
+      <div class="panel">
+        <div class="filters">
+          <div class="pills" id="settlePills"></div>
+          <div class="filter-right">
+            <input type="text" id="settleSearch" placeholder="Поиск по имени, объекту, заметке..." oninput="renderSettlements()">
+          </div>
         </div>
       </div>
+      <div class="settle-grid" id="settleGrid"></div>
     </div>
+  </div>
+</div>
 
-    <div class="obj-grid" id="objGrid"></div>
+<div class="modal-backdrop" id="settleModalBackdrop">
+  <div class="modal">
+    <h2>Добавить платёж во взаиморасчёт</h2>
+    <div class="form-grid">
+      <div class="form-field full">
+        <label>Карточка взаиморасчёта</label>
+        <select id="sCard"></select>
+      </div>
+      <div class="form-field">
+        <label>Дата</label>
+        <input type="date" id="sDate">
+      </div>
+      <div class="form-field">
+        <label>Кто платил</label>
+        <input type="text" id="sWhoPaid" value="Данил" placeholder="Данил / Расих / С переплаты">
+      </div>
+      <div class="form-field full">
+        <label>За что (объект, услуга)</label>
+        <input type="text" id="sWhat" placeholder="Например: Газ Ивовая 3, январь 2027">
+      </div>
+      <div class="form-field">
+        <label>Точная сумма (₽)</label>
+        <input type="number" step="0.01" id="sExact" placeholder="0">
+      </div>
+      <div class="form-field">
+        <label>Сумма по Keep (округл., ₽)</label>
+        <input type="number" step="1" id="sKeep" placeholder="0">
+      </div>
+      <div class="form-field full">
+        <label>Комментарий</label>
+        <input type="text" id="sNote" placeholder="Например: оплачено по QR СБП">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeSettleModal()">Отмена</button>
+      <button class="btn-primary" onclick="saveSettleItem()">Сохранить платёж</button>
+    </div>
   </div>
 </div>
 
@@ -444,12 +576,16 @@
 </div>
 
 <script>
-const STORAGE_DATA_KEY = "jkh_dashboard_local_edits_v2";
+const STORAGE_DATA_KEY = "jkh_dashboard_local_edits_v3";
 const STORAGE_PWD_KEY = "jkh_dashboard_saved_pwd_v2";
 
 let data = [];
+let settlements = [];
+let activeTab = "jkh";
 let activeGroup = "Все";
+let activeSettleFilter = "all";
 let openHistories = {};
+let openSettles = { "rasih-current-2026-12": true, "ilyar-ivovaya5-2026-11": true };
 
 function b64ToBytes(b64) {
   const bin = atob(b64);
@@ -497,17 +633,26 @@ async function unlockWithPassword(password, remember) {
     const resp = await fetch("./data.enc.json?t=" + Date.now());
     if (!resp.ok) throw new Error("fetch failed");
     const encObj = await resp.json();
-    const remoteData = await decryptPayload(encObj, password);
+    const remoteRaw = await decryptPayload(encObj, password);
+    const remoteObjects = Array.isArray(remoteRaw) ? remoteRaw : (remoteRaw.objects || []);
+    const remoteSettlements = Array.isArray(remoteRaw) ? [] : (remoteRaw.settlements || []);
 
     const localRaw = localStorage.getItem(STORAGE_DATA_KEY);
-    data = localRaw ? JSON.parse(localRaw) : remoteData;
+    if (localRaw) {
+      const parsed = JSON.parse(localRaw);
+      data = Array.isArray(parsed) ? parsed : (parsed.objects || remoteObjects);
+      settlements = Array.isArray(parsed) ? remoteSettlements : (parsed.settlements || remoteSettlements);
+    } else {
+      data = remoteObjects;
+      settlements = remoteSettlements;
+    }
 
     if (remember) localStorage.setItem(STORAGE_PWD_KEY, password);
     else localStorage.removeItem(STORAGE_PWD_KEY);
 
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
-    render();
+    renderAll();
   } catch (e) {
     err.style.display = "block";
     localStorage.removeItem(STORAGE_PWD_KEY);
@@ -532,7 +677,192 @@ function logout() {
 }
 
 function saveData() {
-  try { localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(data)); } catch (e) {}
+  try {
+    localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify({ objects: data, settlements }));
+  } catch (e) {}
+}
+
+async function refreshFromServer() {
+  const pwd = localStorage.getItem(STORAGE_PWD_KEY);
+  if (!pwd) { alert("Войдите с галочкой «Запомнить», чтобы обновлять с сервера."); return; }
+  localStorage.removeItem(STORAGE_DATA_KEY);
+  await unlockWithPassword(pwd, true);
+}
+
+function setMainTab(t) {
+  activeTab = t;
+  renderAll();
+}
+
+function renderAll() {
+  const activeCount = settlements.filter(s => s.status === "active" || s.status === "watch").length;
+  document.getElementById("mainTabs").innerHTML = `
+    <button class="main-tab ${activeTab === "jkh" ? "active" : ""}" onclick="setMainTab('jkh')">
+      🏠 Объекты и квитанции <span class="tab-count">${data.length}</span>
+    </button>
+    <button class="main-tab ${activeTab === "settlements" ? "active" : ""}" onclick="setMainTab('settlements')">
+      🤝 Взаиморасчёты (кто кому должен) <span class="tab-count">${activeCount}</span>
+    </button>
+  `;
+  document.getElementById("jkhView").style.display = activeTab === "jkh" ? "block" : "none";
+  document.getElementById("settlementsView").style.display = activeTab === "settlements" ? "block" : "none";
+  if (activeTab === "jkh") render();
+  else renderSettlements();
+}
+
+function setSettleFilter(f) { activeSettleFilter = f; renderSettlements(); }
+function toggleSettle(id) { openSettles[id] = !openSettles[id]; renderSettlements(); }
+
+function renderSettlements() {
+  const q = (document.getElementById("settleSearch").value || "").trim().toLowerCase();
+  const filters = [
+    { id: "all", label: "Все" },
+    { id: "active", label: "Активные" },
+    { id: "watch", label: "На контроле (переплата)" },
+    { id: "closed", label: "Закрытые" }
+  ];
+  document.getElementById("settlePills").innerHTML = filters.map(f =>
+    `<button class="pill ${activeSettleFilter === f.id ? "active" : ""}" onclick="setSettleFilter('${f.id}')">${f.label}</button>`
+  ).join("");
+
+  const activeSum = settlements.filter(s => s.status === "active").reduce((acc, s) => acc + Number(s.amount || 0), 0);
+  const watchSum = settlements.filter(s => s.status === "watch").reduce((acc, s) => acc + Number(s.amount || 0), 0);
+  const prepayLeft = settlements.filter(s => s.prepayLeft).reduce((acc, s) => acc + Number(s.prepayLeft || 0), 0);
+  const closedSum = settlements.filter(s => s.status === "closed").reduce((acc, s) => acc + Number(s.amountKeep || 0), 0);
+
+  document.getElementById("settleKpiGrid").innerHTML = `
+    <div class="kpi danger">
+      <div class="kpi-label">Должны Данилу (активно)</div>
+      <div class="kpi-val">${fmtMoney(activeSum)}</div>
+      <div class="kpi-sub">Расих + налог за Разину</div>
+    </div>
+    <div class="kpi primary">
+      <div class="kpi-label">На контроле (Ивовая 5)</div>
+      <div class="kpi-val">${fmtMoney(watchSum)}</div>
+      <div class="kpi-sub">С 01.11.2026 на Ильяра</div>
+    </div>
+    <div class="kpi success">
+      <div class="kpi-label">Остаток переплаты Расиха</div>
+      <div class="kpi-val">${fmtMoney(prepayLeft)}</div>
+      <div class="kpi-sub">Газ Ивовая 5 (~2–3 мес.)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Закрыто расчётов</div>
+      <div class="kpi-val">${fmtMoney(closedSum)}</div>
+      <div class="kpi-sub">Архив (сверено с Keep)</div>
+    </div>
+  `;
+
+  const visible = settlements.filter(s => {
+    if (activeSettleFilter !== "all" && s.status !== activeSettleFilter) return false;
+    if (q) {
+      const hay = `${s.title} ${s.from} ${s.to} ${s.subtitle} ${s.summary} ${(s.items||[]).map(i=>i.what+' '+i.note).join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById("settleGrid").innerHTML = visible.map(s => {
+    const isOpen = !!openSettles[s.id];
+    const badgeClass = s.status === "active" ? "danger" : (s.status === "watch" ? "warn" : "success");
+    const badgeText = s.status === "closed"
+      ? `${s.statusLabel} • ${fmtMoney(s.amountKeep)}`
+      : `${s.statusLabel} • ${fmtMoney(s.amount)}`;
+
+    let prepayHtml = "";
+    if (s.prepayStart) {
+      const spent = Math.max(0, s.prepayStart - (s.prepayLeft || 0));
+      const pct = Math.min(100, Math.round((spent / s.prepayStart) * 100));
+      prepayHtml = `
+        <div class="prepay-bar">
+          <div><b>Чья переплата:</b> ${s.prepayOwner || "—"}</div>
+          <div class="prepay-track"><div class="prepay-fill" style="width:${pct}%"></div></div>
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+            <span>Списано на Ильяра: <b>${fmtMoney(spent)}</b> (${pct}%)</span>
+            <span>Остаток переплаты: <b>${fmtMoney(s.prepayLeft)}</b> из ${fmtMoney(s.prepayStart)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const rows = (s.items || []).map(it => `
+      <tr>
+        <td style="white-space:nowrap"><b>${it.date || "—"}</b></td>
+        <td>${it.what || "—"}</td>
+        <td>${it.whoPaid || "—"}</td>
+        <td style="white-space:nowrap;font-weight:700">${it.exact ? fmtMoney(it.exact) : "—"}</td>
+        <td style="white-space:nowrap;color:var(--muted)">${it.keep ? fmtMoney(it.keep) : "—"}</td>
+        <td class="note">${it.note || ""}</td>
+      </tr>
+    `).join("");
+
+    return `
+      <div class="settle-card ${s.status}" onclick="toggleSettle('${s.id}')">
+        <div class="obj-head">
+          <div>
+            <div class="obj-name">${s.title}</div>
+            <div class="obj-meta"><b>${s.from}</b> → <b>${s.to}</b> • ${s.source}</div>
+          </div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+
+        <div class="note" style="color:var(--text)">${s.summary}</div>
+        ${prepayHtml}
+
+        <div style="display:flex;justify-content:space-between;align-items:center" onclick="event.stopPropagation()">
+          <button class="history-toggle" onclick="toggleSettle('${s.id}')">
+            ${isOpen ? "▲ Скрыть расшифровку" : `▼ Показать расшифровку (${(s.items || []).length} записей)`}
+          </button>
+          <button class="history-toggle" onclick="openSettleModal('${s.id}')">+ Добавить платёж</button>
+        </div>
+
+        ${isOpen ? `
+          <div class="table-wrap" onclick="event.stopPropagation()">
+            <table class="history-table">
+              <thead><tr><th>Дата</th><th>За что</th><th>Кто платил</th><th>Точно</th><th>По Keep</th><th>Комментарий</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function openSettleModal(cardId) {
+  const sel = document.getElementById("sCard");
+  sel.innerHTML = settlements.map(s => `<option value="${s.id}">${s.title}</option>`).join("");
+  if (cardId) sel.value = cardId;
+  document.getElementById("sDate").value = new Date().toISOString().slice(0,10);
+  document.getElementById("sWhat").value = "";
+  document.getElementById("sExact").value = "";
+  document.getElementById("sKeep").value = "";
+  document.getElementById("sNote").value = "";
+  document.getElementById("settleModalBackdrop").classList.add("open");
+}
+function closeSettleModal() { document.getElementById("settleModalBackdrop").classList.remove("open"); }
+function saveSettleItem() {
+  const id = document.getElementById("sCard").value;
+  const card = settlements.find(s => s.id === id);
+  if (!card) return;
+  const exact = parseFloat(document.getElementById("sExact").value) || 0;
+  const keep = parseFloat(document.getElementById("sKeep").value) || exact;
+  card.items.push({
+    date: document.getElementById("sDate").value || new Date().toISOString().slice(0,10),
+    what: document.getElementById("sWhat").value.trim() || "Платёж",
+    whoPaid: document.getElementById("sWhoPaid").value.trim() || "Данил",
+    exact,
+    keep,
+    note: document.getElementById("sNote").value.trim()
+  });
+  if (card.status !== "closed") {
+    card.amount = Number(((card.amount || 0) + exact).toFixed(2));
+    card.amountKeep = Math.round((card.amountKeep || 0) + keep);
+  }
+  openSettles[id] = true;
+  saveData();
+  closeSettleModal();
+  renderAll();
 }
 
 function fmtMoney(v) {
@@ -742,7 +1072,7 @@ function saveEntry() {
   render();
 }
 function exportJson() {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ objects: data, settlements }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "jkh-dashboard-backup-" + new Date().toISOString().slice(0,10) + ".json";
@@ -755,7 +1085,13 @@ function importJson(ev) {
   r.onload = () => {
     try {
       const parsed = JSON.parse(r.result);
-      if (Array.isArray(parsed)) { data = parsed; saveData(); render(); }
+      if (Array.isArray(parsed)) { data = parsed; saveData(); renderAll(); }
+      else if (parsed && Array.isArray(parsed.objects)) {
+        data = parsed.objects;
+        if (Array.isArray(parsed.settlements)) settlements = parsed.settlements;
+        saveData();
+        renderAll();
+      }
     } catch (e) { alert("Ошибка чтения JSON"); }
   };
   r.readAsText(f);
